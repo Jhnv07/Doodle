@@ -1,0 +1,197 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodle Guess</title>
+<style>
+:root{--bg:#2b3a67;--panel:#363c4e;--ink:#f4f1ff;--mut:#a9b0c9;--acc:#ffd23f;--ok:#3ddc84;--line:#4a5170}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.4 "Trebuchet MS",system-ui,sans-serif}
+h1{font:800 clamp(2rem,6vw,3.4rem)/1 "Trebuchet MS",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}.card{background:var(--panel);border-radius:12px;padding:16px}
+.hide{display:none!important}
+button,select,input,textarea{font:inherit;border-radius:8px;border:2px solid transparent;padding:9px 12px}
+input,select,textarea{background:#fff;color:#222;width:100%}
+button{background:var(--acc);color:#222;font-weight:700;cursor:pointer}button:hover{filter:brightness(1.08)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #fff}
+button.alt{background:#5b6488;color:#fff}button:disabled{opacity:.5;cursor:default}
+#home{max-width:520px;margin:6vh auto;text-align:center}
+#avs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
+#avs img{width:100%;background:#fff;border-radius:10px;border:3px solid transparent;cursor:pointer}#avs img.on{border-color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center}.row>label{flex:1}
+#lobby{display:grid;grid-template-columns:1fr 280px;gap:16px}
+#cfg{display:grid;gap:8px}#cfg .row label{flex:0 0 120px}
+.pl{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px}.pl img{width:34px;height:34px;background:#fff;border-radius:8px}
+.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl.g{background:#25724a}.pl.me b{color:var(--acc)}
+#game{display:grid;grid-template-columns:200px 1fr 260px;gap:12px}
+#top{grid-column:1/-1;display:flex;align-items:center;gap:16px;justify-content:space-between}
+#timer{font:800 1.6rem monospace;min-width:3ch}#word{font:800 1.8rem monospace;letter-spacing:.3em;text-align:center;flex:1}
+#cvw{position:relative}canvas{width:100%;background:#fff;border-radius:10px;touch-action:none;display:block;cursor:crosshair}
+#tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+#tools button{padding:6px 10px}#tools button.on{outline:3px solid #fff}
+.sw{width:26px;height:26px;border-radius:6px;border:2px solid #fff;padding:0}
+#ov{position:absolute;inset:0;background:#000b;border-radius:10px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:16px}
+#chat{display:flex;flex-direction:column;height:560px}#log{flex:1;overflow:auto;font-size:14px}
+#log p{margin:0;padding:3px 6px}#log p:nth-child(odd){background:#0001}.green{background:#25724a!important}.sys{color:var(--mut)}.ok{color:var(--ok);font-weight:700}
+@media(max-width:860px){#lobby,#game{grid-template-columns:1fr}#chat{height:300px}}
+</style>
+<body>
+<div id="home" class="card">
+  <h1>Doodle Guess</h1><p style="color:var(--mut);margin:0">Draw it. Guess it. No sign-in.</p>
+  <div id="avs" role="radiogroup" aria-label="Choose an avatar"></div>
+  <input id="name" maxlength="20" placeholder="Username" autocomplete="off">
+  <button id="go" style="width:100%;margin-top:10px;padding:12px">Create a lobby</button>
+</div>
+
+<div id="lobby" class="wrap hide">
+  <div class="card"><h1 style="font-size:1.8rem">Lobby settings</h1><div id="cfg"></div>
+    <p style="margin:12px 0 4px">Custom words <small style="color:var(--mut)">(min 10, comma separated, 1-32 characters each)</small></p>
+    <textarea id="cw" rows="3"></textarea>
+    <label class="row" style="margin-top:6px"><input type="checkbox" id="co" style="width:auto"> Use custom words only</label>
+    <div class="row" style="margin-top:12px"><button id="copy" class="alt">Copy link</button><button id="start" style="flex:1">Start game</button></div>
+    <p id="hint" style="color:var(--mut);margin:8px 0 0"></p>
+  </div>
+  <div class="card"><b>Players</b><div id="lp"></div></div>
+</div>
+
+<div id="game" class="wrap hide">
+  <div id="top" class="card"><span id="timer"></span><span id="word"></span><span id="rnd"></span></div>
+  <div class="card" id="gp"></div>
+  <div><div id="cvw"><canvas id="cv" width="800" height="600"></canvas><div id="ov" class="hide"></div></div>
+    <div id="tools" class="card"></div></div>
+  <div class="card" id="chat"><div id="log"></div><input id="msg" maxlength="100" placeholder="Type your guess here" autocomplete="off"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), W = 800, H = 600;
+const COLORS = ['#000000','#7f7f7f','#ffffff','#e53935','#ff9800','#ffeb3b','#4caf50','#00bcd4','#1e88e5','#3949ab','#8e24aa','#ec407a','#795548','#c8a27a','#a5d6a7','#90caf9'];
+const CFG = [['players','Players',[2,3,4,5,6,8,10,12]],['drawtime','Drawtime',[30,45,60,80,100,120,150,180]],['rounds','Rounds',[1,2,3,4,5,6,8,10]],
+  ['mode','Game Mode',['Normal']],['words','Word Count',[1,2,3,4,5]],['hints','Hints',[0,1,2,3,4,5]]];
+let S, ws, av = 0, tool = 'pen', col = '#000000', size = 6, down = false, last;
+const roomId = (location.pathname.match(/^\/r\/(\w+)/) || [])[1];
+const cv = $('#cv'), g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+const clr = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }; clr();
+const send = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- home ----------
+for (let i = 0; i < 20; i++) { const im = new Image(); im.src = `/avatars/a${i}.png`; im.alt = 'Avatar ' + (i + 1); im.onclick = () => { av = i; mark(); }; $('#avs').append(im); }
+const mark = () => [...$('#avs').children].forEach((e, i) => e.classList.toggle('on', i === av));
+av = Math.floor(Math.random() * 20); mark();
+if (roomId) $('#go').textContent = 'Join lobby';
+$('#go').onclick = () => {
+  const name = $('#name').value.trim(); if (!name) return $('#name').focus();
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => send(roomId ? { t: 'join', room: roomId, name, av } : { t: 'create', name, av });
+  ws.onmessage = e => on(JSON.parse(e.data));
+  ws.onclose = () => { if (S) { alert('Disconnected from the lobby.'); location.href = '/'; } else alert('Could not connect to the game server. Open the page from the running server (e.g. http://localhost:3000), not as a file.'); };
+};
+$('#name').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+
+// ---------- messages ----------
+function on(m) {
+  if (m.t === 'state') { S = m; S.at = Date.now() + m.left; if (!roomId && location.pathname === '/') history.replaceState(0, '', '/r/' + m.room); view(); }
+  else if (m.t === 'ops') { clr(); m.ops.forEach(apply); }
+  else if (m.t === 'op') apply(m.o);
+  else if (m.t === 'clear') clr();
+  else if (m.t === 'chat') addChat(m);
+  else if (m.t === 'err') alert(m.m);
+}
+function addChat(m) {
+  const p = document.createElement('p');
+  if (m.sys) { p.className = 'sys' + (m.ok ? ' ok' : ''); p.textContent = m.sys; }
+  else { p.innerHTML = `<b>${esc(m.n)}:</b> ${esc(m.x)}`; if (m.green) p.classList.add('green'); }
+  $('#log').append(p); $('#log').scrollTop = 1e9;
+}
+
+// ---------- lobby ----------
+CFG.forEach(([k, label, opts]) => {
+  const d = document.createElement('div'); d.className = 'row';
+  d.innerHTML = `<label for="c_${k}">${label}</label><select id="c_${k}">${opts.map(o => `<option>${o}</option>`).join('')}</select>`;
+  $('#cfg').append(d); $('#c_' + k).onchange = pushSet;
+});
+$('#cw').onchange = $('#co').onchange = pushSet;
+function pushSet() {
+  const s = { custom: $('#cw').value, customOnly: $('#co').checked };
+  CFG.forEach(([k]) => (s[k] = $('#c_' + k).value)); send({ t: 'set', s });
+}
+$('#copy').onclick = () => navigator.clipboard.writeText(location.origin + '/r/' + S.room).then(() => { $('#copy').textContent = 'Copied!'; setTimeout(() => ($('#copy').textContent = 'Copy link'), 1500); });
+$('#start').onclick = () => send({ t: 'start' });
+function plist(el) {
+  el.innerHTML = S.players.map(p => `<div class="pl ${p.g ? 'g' : ''} ${p.id === S.you ? 'me' : ''}"><img src="/avatars/a${p.av}.png" alt=""><b>${esc(p.name)}${p.id === S.owner ? ' ★' : ''}${p.id === S.drawer ? ' ✎' : ''}</b>${S.phase === 'lobby' ? '' : '<span>' + p.score + '</span>'}</div>`).join('');
+}
+
+// ---------- view ----------
+function view() {
+  const lobby = S.phase === 'lobby', isOwner = S.owner === S.you;
+  $('#home').classList.add('hide'); $('#lobby').classList.toggle('hide', !lobby); $('#game').classList.toggle('hide', lobby);
+  if (lobby) {
+    CFG.forEach(([k]) => { const e = $('#c_' + k); if (k !== 'mode' && document.activeElement !== e) e.value = S.s[k]; e.disabled = !isOwner; });
+    if (document.activeElement !== $('#cw')) $('#cw').value = S.s.custom; $('#co').checked = S.s.customOnly;
+    $('#cw').disabled = $('#co').disabled = !isOwner; $('#start').disabled = !isOwner;
+    $('#hint').textContent = isOwner ? 'Share the link, then start when everyone has joined.' : 'Waiting for the lobby owner to start.';
+    return plist($('#lp'));
+  }
+  plist($('#gp')); $('#rnd').textContent = `Round ${Math.min(S.round, S.s.rounds)}/${S.s.rounds}`;
+  const drawer = S.players.find(p => p.id === S.drawer), me = S.drawer === S.you;
+  $('#word').innerHTML = S.word ? S.word.map(c => (c === ' ' ? '&nbsp;&nbsp;' : c)).join(' ') : '';
+  const ov = $('#ov'); ov.classList.add('hide');
+  const show = h => { ov.innerHTML = h; ov.classList.remove('hide'); };
+  if (S.phase === 'choosing') {
+    if (me) { show('<h2>Choose a word</h2><div class="row" id="ch"></div>'); S.choices.forEach((w, i) => { const b = document.createElement('button'); b.textContent = w; b.onclick = () => send({ t: 'choose', i }); $('#ch').append(b); }); }
+    else show(`<h2>${esc(drawer ? drawer.name : '')} is choosing a word</h2>`);
+  } else if (S.phase === 'reveal') show(`<h2>The word was</h2><h1>${esc(S.word.join(''))}</h1>`);
+  else if (S.phase === 'end') {
+    const top = [...S.players].sort((a, b) => b.score - a.score);
+    show(`<h1>Game over</h1>${top.map((p, i) => `<div class="pl"><b>${i + 1}. ${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}` + (S.owner === S.you ? '<button id="bk">Back to lobby</button>' : '<p>Waiting for the owner…</p>'));
+    if ($('#bk')) $('#bk').onclick = () => send({ t: 'lobby' });
+  }
+  const can = S.phase === 'drawing' && me; $('#tools').classList.toggle('hide', !can);
+  $('#msg').placeholder = S.phase === 'drawing' && !me && !(S.players.find(p => p.id === S.you) || {}).g ? 'Type your guess here' : 'Chat';
+}
+setInterval(() => { if (S) $('#timer').textContent = S.at > Date.now() && S.phase !== 'lobby' ? Math.ceil((S.at - Date.now()) / 1000) : ''; }, 250);
+$('#msg').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { send({ t: 'chat', x: e.target.value }); e.target.value = ''; } };
+
+// ---------- drawing ----------
+const tools = $('#tools');
+[['pen', 'Pen'], ['eraser', 'Eraser'], ['fill', 'Fill']].forEach(([k, l]) => { const b = document.createElement('button'); b.className = 'alt'; b.textContent = l; b.dataset.t = k; b.onclick = () => { tool = k; paintTools(); }; tools.append(b); });
+const sz = document.createElement('input'); sz.type = 'range'; sz.min = 2; sz.max = 40; sz.value = size; sz.style.width = '90px'; sz.setAttribute('aria-label', 'Brush size'); sz.oninput = () => (size = +sz.value); tools.append(sz);
+const cl = document.createElement('button'); cl.className = 'alt'; cl.textContent = 'Clear'; cl.onclick = () => { clr(); send({ t: 'clear' }); }; tools.append(cl);
+COLORS.forEach(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', 'Color ' + c); b.onclick = () => { col = c; if (tool === 'eraser') tool = 'pen'; paintTools(); }; tools.append(b); });
+const paintTools = () => [...tools.querySelectorAll('[data-t]')].forEach(b => b.classList.toggle('on', b.dataset.t === tool)); paintTools();
+
+function apply(o) {
+  if (o.t === 'l') { g.strokeStyle = o.c; g.lineWidth = o.w; g.beginPath(); g.moveTo(o.a[0], o.a[1]); g.lineTo(o.a[2], o.a[3]); g.stroke(); }
+  else if (o.t === 'f') fill(o.x, o.y, o.c);
+}
+function fill(x, y, hex) {
+  const im = g.getImageData(0, 0, W, H), d = im.data, v = new Uint8Array(W * H), i0 = (y * W + x) * 4;
+  const t = [d[i0], d[i0 + 1], d[i0 + 2]], n = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  if (t.every((q, k) => q === n[k])) return;
+  const m = i => !v[i >> 2] && Math.abs(d[i] - t[0]) + Math.abs(d[i + 1] - t[1]) + Math.abs(d[i + 2] - t[2]) < 60;
+  const st = [[x, y]];
+  while (st.length) {
+    let [a, b] = st.pop(), i = (b * W + a) * 4; if (!m(i)) continue;
+    while (a > 0 && m(i - 4)) { a--; i -= 4; }
+    let up = 0, dn = 0;
+    while (a < W && m(i)) {
+      d[i] = n[0]; d[i + 1] = n[1]; d[i + 2] = n[2]; d[i + 3] = 255; v[i >> 2] = 1;
+      if (b > 0) { if (m(i - W * 4)) { if (!up) { st.push([a, b - 1]); up = 1; } } else up = 0; }
+      if (b < H - 1) { if (m(i + W * 4)) { if (!dn) { st.push([a, b + 1]); dn = 1; } } else dn = 0; }
+      a++; i += 4;
+    }
+  }
+  g.putImageData(im, 0, 0);
+}
+const pos = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(W - 1, (e.clientX - r.left) * W / r.width)) | 0, Math.max(0, Math.min(H - 1, (e.clientY - r.top) * H / r.height)) | 0]; };
+const can = () => S && S.phase === 'drawing' && S.drawer === S.you;
+const emit = o => { apply(o); send({ t: 'op', o }); };
+cv.onpointerdown = e => {
+  if (!can()) return; const [x, y] = pos(e);
+  if (tool === 'fill') return emit({ t: 'f', x, y, c: col });
+  down = true; last = [x, y]; cv.setPointerCapture(e.pointerId);
+  emit({ t: 'l', a: [x, y, x, y], c: tool === 'eraser' ? '#ffffff' : col, w: tool === 'eraser' ? size * 2 : size });
+};
+cv.onpointermove = e => {
+  if (!down || !can()) return; const [x, y] = pos(e);
+  emit({ t: 'l', a: [...last, x, y], c: tool === 'eraser' ? '#ffffff' : col, w: tool === 'eraser' ? size * 2 : size }); last = [x, y];
+};
+cv.onpointerup = cv.onpointercancel = () => (down = false);
+</script>
