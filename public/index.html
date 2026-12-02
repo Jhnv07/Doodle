@@ -37,6 +37,16 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .rk{font-weight:700;color:var(--mut);min-width:2.2em}.nm{flex:1;min-width:0;display:flex;flex-direction:column}.nm b{flex:none}.nm small{color:var(--mut)}
 .mb{padding:2px 8px}.pm{display:flex;gap:6px;margin:0 0 4px 8px}.pm button{padding:4px 10px}
 #vt{position:absolute;top:8px;right:8px;display:flex;gap:6px}#vt button{padding:6px 10px;background:#000a;color:var(--ink)}#vt button.on{background:var(--acc);color:#1a1612}
+#ov.full{position:fixed;z-index:50;border-radius:0;background:radial-gradient(circle at 50% 15%,#3b2f20,#050403 70%);overflow:auto;justify-content:flex-start;padding:28px 12px;gap:14px}
+.win{font-size:clamp(1.6rem,6vw,3rem);margin:0;background:linear-gradient(90deg,#ff5f6d,#ffc371,#fff275,#6be585,#4fc3f7,#b388ff,#ff5f6d);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 4s linear infinite}
+@keyframes flow{to{background-position:300% 0}}
+#pod{display:flex;flex-direction:column;align-items:center;gap:12px}.pr{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-end}
+.pp{display:flex;flex-direction:column;align-items:center;max-width:calc(var(--z) + 40px);text-align:center;cursor:pointer}
+.pp img{width:var(--z);height:var(--z);background:var(--ink);border-radius:22%;border:3px solid #efe3cc66;transition:transform .2s}.pp:hover img{transform:scale(1.12) rotate(-4deg)}
+.pr:first-child .pp img{border:4px solid #ffd54a;box-shadow:0 0 28px #ffd54a99}.pp b{font-size:.9rem;overflow-wrap:anywhere}.pp small{color:var(--mut)}
+.tr{font-size:3rem;line-height:1;animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px) rotate(6deg)}}
+.cf{position:fixed;width:9px;height:14px;z-index:60;pointer-events:none;animation:cf 1.5s cubic-bezier(.2,.7,.4,1) forwards}@keyframes cf{to{transform:translate(var(--dx),calc(var(--dy) + 420px)) rotate(var(--r));opacity:0}}
+@media(prefers-reduced-motion:reduce){.win,.tr{animation:none}}
 @media(max-width:860px){
 #lobby{grid-template-columns:1fr}#lobby>.card:first-child{grid-row:auto}#lobby #chat{height:300px}
 #game.wrap{padding:0}#game{grid-template-columns:1fr 1fr;gap:0}#game .card{border-radius:0}
@@ -84,6 +94,12 @@ const SFX = { join: () => { beep(523, .1); beep(784, .16, .1); }, leave: () => {
   round: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, i * .1, 'triangle')), turn: () => { beep(392, .12, 0, 'triangle'); beep(330, .22, .12, 'triangle'); }, tick: () => beep(1000, .05, 0, 'square', .08) };
 $('#snd').onclick = () => { mute = !mute; $('#snd').textContent = mute ? '🔇' : '🔊'; };
 $('#lk').onclick = () => send({ t: 'vote', v: 1 }); $('#dl').onclick = () => send({ t: 'vote', v: -1 });
+function confetti(x, y, n = 35) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  for (let i = 0; i < n; i++) { const d = document.createElement('i'), a = Math.random() * 6.28, v = 80 + Math.random() * 220; d.className = 'cf';
+    d.style.cssText = `left:${x}px;top:${y}px;background:hsl(${Math.random() * 360} 90% 60%);--dx:${Math.cos(a) * v}px;--dy:${Math.sin(a) * v - 120}px;--r:${Math.random() * 720}deg`;
+    document.body.append(d); setTimeout(() => d.remove(), 1600); }
+}
 const randName = () => { const a = ['Sneaky','Happy','Wobbly','Sleepy','Cosmic','Fuzzy','Grumpy','Jolly','Zesty','Brave'], b = ['Panda','Otter','Noodle','Pickle','Falcon','Waffle','Koala','Mango','Gecko','Muffin'], r = x => x[Math.random() * x.length | 0]; return r(a) + r(b) + (Math.random() * 90 + 10 | 0); };
 const roomId = (location.pathname.match(/^\/r\/(\w+)/) || [])[1];
 const cv = $('#cv'), g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
@@ -165,16 +181,19 @@ function view() {
   const drawer = S.players.find(p => p.id === S.drawer), me = S.drawer === S.you;
   $('#word').innerHTML = S.word ? S.word.map(c => (c === ' ' ? '&nbsp;&nbsp;' : c)).join(' ') : '';
   $('#wl').textContent = S.phase === 'drawing' || S.phase === 'choosing' ? (me ? 'DRAW THIS' : 'GUESS THIS') : '';
-  const ov = $('#ov'); ov.classList.add('hide');
+  const ov = $('#ov'); ov.classList.add('hide'); ov.classList.remove('full'); ov.onclick = null;
   const show = h => { ov.innerHTML = h; ov.classList.remove('hide'); };
   if (S.phase === 'choosing') {
     if (me) { show('<h2>Choose a word</h2><div class="row" id="ch"></div>'); S.choices.forEach((w, i) => { const b = document.createElement('button'); b.textContent = w; b.onclick = () => send({ t: 'choose', i }); $('#ch').append(b); }); }
     else show(`<h2>${esc(drawer ? drawer.name : '')} is choosing a word</h2>`);
   } else if (S.phase === 'reveal') show(`<h2>The word was</h2><h1>${esc(S.word.join(''))}</h1>`);
   else if (S.phase === 'end') {
-    const top = [...S.players].sort((a, b) => b.score - a.score);
-    show(`<h1>Game over</h1>${top.map((p, i) => `<div class="pl"><b>${i + 1}. ${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}` + (S.owner === S.you ? '<button id="bk">Back to lobby</button>' : '<p>Waiting for the owner…</p>'));
+    const top = [...S.players].sort((a, b) => b.score - a.score), rows = [];
+    for (let i = 0, n = 1; i < top.length; i += n, n++) rows.push(top.slice(i, i + n)); // pyramid: 1, 2, 3, ... per row
+    let rk = 0; ov.classList.add('full');
+    show(`<h1 class="win">Winner is ‘${esc(top[0].name)}’</h1><div id="pod">${rows.map((row, ri) => `<div class="pr">${row.map(p => { rk++; return `<div class="pp" style="--z:${Math.max(44, 120 - ri * 22)}px">${rk === 1 ? '<div class="tr">🏆</div>' : ''}<img src="/avatars/a${p.av}.png" alt=""><b>${rk}. ${esc(p.name)}</b><small>${p.score} points</small></div>`; }).join('')}</div>`).join('')}</div>` + (S.owner === S.you ? '<button id="bk">Back to lobby</button>' : '<p>Waiting for the owner…</p>'));
     if ($('#bk')) $('#bk').onclick = () => send({ t: 'lobby' });
+    ov.onclick = e => { if (e.target.id !== 'bk') confetti(e.clientX, e.clientY); }; confetti(innerWidth / 2, innerHeight / 3, 90);
   }
   $('#vt').classList.toggle('hide', S.phase !== 'drawing'); $('#lk span').textContent = S.likes; $('#dl span').textContent = S.dislikes;
   $('#lk').disabled = $('#dl').disabled = me || !!S.vote; $('#lk').classList.toggle('on', S.vote === 1); $('#dl').classList.toggle('on', S.vote === -1);
