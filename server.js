@@ -24,7 +24,7 @@ function push(r) {
     const seeAll = r.drawer === p.id || p.guessed || r.phase === 'reveal';
     send(p, {
       t: 'state', room: r.id, you: p.id, owner: r.owner, s: r.set, phase: r.phase, round: r.round,
-      drawer: r.drawer, left: Math.max(0, r.endsAt - Date.now()),
+      drawer: r.drawer, likes: r.likes, dislikes: r.dislikes, vote: p.vote, left: Math.max(0, r.endsAt - Date.now()),
       word: r.word ? (seeAll ? r.word.split('') : mask(r)) : null,
       choices: r.drawer === p.id && r.phase === 'choosing' ? r.choices : null,
       players: [...r.players.values()].map(q => ({ id: q.id, name: q.name, av: q.av, score: q.score, g: q.guessed })),
@@ -38,7 +38,8 @@ function next(r) {
   if (r.idx >= r.order.length) { r.round++; r.idx = 0; r.order = [...r.players.keys()]; }
   if (r.round > r.set.rounds || r.players.size < 2) { r.phase = 'end'; r.word = null; r.drawer = null; r.endsAt = 0; return push(r); }
   const id = r.order[r.idx++]; if (!r.players.has(id)) return next(r);
-  r.players.forEach(p => (p.guessed = false)); r.gcount = 0; r.gain = 0; r.ops = [];
+  if (r.idx === 1) all(r, { t: 'ev', e: 'round' });
+  r.players.forEach(p => { p.guessed = false; p.vote = 0; }); r.likes = r.dislikes = 0; r.gcount = 0; r.gain = 0; r.ops = [];
   r.drawer = id; r.phase = 'choosing'; r.word = null;
   const c = customList(r), pool = r.set.customOnly && c.length >= 10 ? c : [...new Set(WORDS.concat(c))];
   r.choices = []; while (r.choices.length < Math.min(r.set.words, pool.length)) { const w = rnd(pool); if (!r.choices.includes(w)) r.choices.push(w); }
@@ -60,7 +61,7 @@ function endTurn(r) {
   r.hintT.forEach(clearTimeout); r.phase = 'reveal';
   const d = r.players.get(r.drawer);
   if (d && r.gcount) d.score += Math.round(r.gain / Math.max(1, r.players.size - 1)); // drawer earns the guessers' average
-  sys(r, `The word was "${r.word}"`);
+  sys(r, `The word was "${r.word}"`); all(r, { t: 'ev', e: 'turn' });
   at(r, 5000, () => next(r)); push(r);
 }
 function chat(r, p, raw) {
@@ -81,11 +82,12 @@ function chat(r, p, raw) {
   const msg = { t: 'chat', n: p.name, x, green: priv };
   r.players.forEach(q => { if (!priv || q.guessed || q.id === r.drawer) send(q, msg); });
 }
+function drop(t, msg) { send(t, { t: 'kicked', m: msg }); t.ws.close(); }
 function leave(r, p) {
   r.players.delete(p.id);
   if (!r.players.size) { clearTimeout(r.timer); r.hintT.forEach(clearTimeout); return rooms.delete(r.id); }
   if (r.owner === p.id) r.owner = r.players.keys().next().value;
-  sys(r, `${p.name} left`);
+  sys(r, `${p.name} left`); all(r, { t: 'ev', e: 'leave' });
   if (r.drawer === p.id && (r.phase === 'choosing' || r.phase === 'drawing')) next(r); else push(r);
 }
 
@@ -95,7 +97,8 @@ const srv = http.createServer((q, s) => {
   if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
   s.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
 });
-new WebSocketServer({ server: srv }).on('connection', ws => {
+new WebSocketServer({ server: srv }).on('connection', (ws, req) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
   let r = null, me = null;
   const err = m => { send({ ws }, { t: 'err', m }); };
   ws.on('message', buf => {
@@ -106,14 +109,16 @@ new WebSocketServer({ server: srv }).on('connection', ws => {
       if (m.t === 'create') {
         const id = Math.random().toString(36).slice(2, 8);
         r = { id, players: new Map(), set: { players: 8, drawtime: 80, rounds: 3, words: 3, hints: 2, custom: '', customOnly: false },
-          phase: 'lobby', endsAt: 0, hintT: [], ops: [], order: [], idx: 0, round: 1 };
+          phase: 'lobby', bans: new Set(), kicks: new Map(), likes: 0, dislikes: 0, endsAt: 0, hintT: [], ops: [], order: [], idx: 0, round: 1 };
         rooms.set(id, r);
       } else {
         r = rooms.get(m.room); if (!r) return err('Lobby not found');
+        if (r.bans.has(ip)) { r = null; return err('You are banned from this lobby'); }
         if (r.players.size >= r.set.players) { r = null; return err('Lobby is full'); }
       }
-      me = { id: ++uid, name, av: clamp(m.av, 0, 19, 0), score: 0, guessed: false, ws };
+      me = { id: ++uid, name, av: clamp(m.av, 0, 19, 0), score: 0, guessed: false, vote: 0, ip, ws };
       r.players.set(me.id, me); if (m.t === 'create') r.owner = me.id;
+      r.players.forEach(p => p !== me && send(p, { t: 'ev', e: 'join' })); sys(r, `${name} joined the lobby`, true);
       push(r); if (r.ops.length) send(me, { t: 'ops', ops: r.ops }); return;
     }
     if (!r || !me) return;
@@ -134,6 +139,14 @@ new WebSocketServer({ server: srv }).on('connection', ws => {
       case 'op': if (!drawing || r.ops.length > 30000) return; r.ops.push(m.o);
         r.players.forEach(p => p !== me && send(p, { t: 'op', o: m.o })); break;
       case 'clear': if (!drawing) return; r.ops = []; r.players.forEach(p => p !== me && send(p, { t: 'clear' })); break;
+      case 'vote': if (r.phase !== 'drawing' || r.drawer === me.id || me.vote) return; me.vote = m.v > 0 ? 1 : -1; if (m.v > 0) r.likes++; else r.dislikes++; push(r); break;
+      case 'kick': { const t = r.players.get(m.id); if (!t || t === me || t.id === r.owner) return;
+        if (!owner && r.players.size < 3) return err('Vote-kick needs at least 3 players');
+        const vs = r.kicks.get(t.id) || new Set(); vs.add(me.id); r.kicks.set(t.id, vs);
+        const need = Math.floor((r.players.size - 1) / 2) + 1;
+        if (owner || vs.size >= need) return drop(t, 'You were kicked from the lobby');
+        sys(r, `${me.name} is voting to kick ${t.name} (${vs.size}/${need})`); break; }
+      case 'ban': { const t = r.players.get(m.id); if (!owner || !t || t === me) return; r.bans.add(t.ip); drop(t, 'You were banned from this lobby'); break; }
       case 'chat': chat(r, me, m.x); break;
     }
   });

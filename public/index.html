@@ -2,41 +2,54 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doodle Guess</title>
 <style>
-:root{--bg:#2b3a67;--panel:#363c4e;--ink:#f4f1ff;--mut:#a9b0c9;--acc:#ffd23f;--ok:#3ddc84;--line:#4a5170}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.4 "Trebuchet MS",system-ui,sans-serif}
-h1{font:800 clamp(2rem,6vw,3.4rem)/1 "Trebuchet MS",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
-.wrap{max-width:1100px;margin:0 auto;padding:16px}.card{background:var(--panel);border-radius:12px;padding:16px}
+:root{--bg:#0b0a09;--panel:rgba(0,0,0,.5);--ink:#efe3cc;--mut:#a99a80;--acc:#d9c29a;--drawer:#f0a04b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.4 "Trebuchet MS",system-ui,sans-serif;background:radial-gradient(1100px 700px at 15% -10%,#3b2f20,transparent 60%),radial-gradient(900px 600px at 100% 100%,#2b2218,transparent 55%),var(--bg);background-attachment:fixed}
+h1{font:800 clamp(2rem,6vw,3.4rem)/1 "Trebuchet MS",sans-serif;letter-spacing:-.02em;margin:0 0 6px;color:var(--acc)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}.card{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #efe3cc22;border-radius:12px;padding:16px}
 .hide{display:none!important}
 button,select,input,textarea{font:inherit;border-radius:8px;border:2px solid transparent;padding:9px 12px}
-input,select,textarea{background:#fff;color:#222;width:100%}
-button{background:var(--acc);color:#222;font-weight:700;cursor:pointer}button:hover{filter:brightness(1.08)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #fff}
-button.alt{background:#5b6488;color:#fff}button:disabled{opacity:.5;cursor:default}
+input,select,textarea{background:var(--ink);color:#1a1612;width:100%}
+button{background:var(--acc);color:#1a1612;font-weight:700;cursor:pointer}button:hover{filter:brightness(1.08)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ink)}
+button.alt{background:#efe3cc1a;color:var(--ink);border-color:#efe3cc44}button:disabled{opacity:.5;cursor:default}
+input[type=range]{-webkit-appearance:none;appearance:none;height:14px;width:130px;padding:0;border:2px solid #efe3cc77;border-radius:8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);border:2px solid #000}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:2px solid #000}
 #home{max-width:520px;margin:6vh auto;text-align:center}
 #avs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
-#avs img{width:100%;background:#fff;border-radius:10px;border:3px solid transparent;cursor:pointer}#avs img.on{border-color:var(--acc)}
+#avs img{width:100%;background:var(--ink);border-radius:10px;border:3px solid transparent;cursor:pointer}#avs img.on{border-color:var(--drawer)}
 .row{display:flex;gap:10px;align-items:center}.row>label{flex:1}
-#lobby{display:grid;grid-template-columns:1fr 280px;gap:16px}
+#lobby{display:grid;grid-template-columns:1fr 300px;gap:16px}#lobby>.card:first-child{grid-row:span 2}#lobby #chat{height:340px}
 #cfg{display:grid;gap:8px}#cfg .row label{flex:0 0 120px}
-.pl{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px}.pl img{width:34px;height:34px;background:#fff;border-radius:8px}
-.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl.g{background:#25724a}.pl.me b{color:var(--acc)}
+.pl{display:flex;align-items:center;gap:8px;padding:4px 6px;margin:2px 0;border-radius:8px}.pl img{width:34px;height:34px;background:var(--ink);border-radius:8px}
+.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl.g{background:#1f5a3a}.pl.me b{color:var(--acc)}.pl.d{outline:2px solid var(--drawer);outline-offset:-2px}
 #game{display:grid;grid-template-columns:200px 1fr 260px;gap:12px}
 #top{grid-column:1/-1;display:flex;align-items:center;gap:16px;justify-content:space-between}
-#timer{font:800 1.6rem monospace;min-width:3ch}#word{font:800 1.8rem monospace;letter-spacing:.3em;text-align:center;flex:1}
+#word{font:800 1.8rem monospace;letter-spacing:.3em;text-align:center;flex:1}
 #cvw{position:relative}canvas{width:100%;background:#fff;border-radius:10px;touch-action:none;display:block;cursor:crosshair}
-#tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
-#tools button{padding:6px 10px}#tools button.on{outline:3px solid #fff}
-.sw{width:26px;height:26px;border-radius:6px;border:2px solid #fff;padding:0}
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+#tools button{padding:6px 10px}#tools button.on{outline:3px solid var(--ink)}
 #ov{position:absolute;inset:0;background:#000b;border-radius:10px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:16px}
 #chat{display:flex;flex-direction:column;height:560px}#log{flex:1;overflow:auto;font-size:14px}
-#log p{margin:0;padding:3px 6px}#log p:nth-child(odd){background:#0001}.green{background:#25724a!important}.sys{color:var(--mut)}.ok{color:var(--ok);font-weight:700}
-@media(max-width:860px){#lobby,#game{grid-template-columns:1fr}#chat{height:300px}}
+#log p{margin:0;padding:3px 6px}#log p:nth-child(odd){background:#efe3cc0d}.green{background:#1f5a3a!important}.sys{color:var(--mut)}.ok{color:#7fd69c;font-weight:700}
+#tl{display:flex;flex-direction:column;align-items:center;font-size:12px}#tc{flex:1;text-align:center;min-width:0}#tc small{color:var(--mut)}
+#word{font-size:clamp(.85rem,3.8vw,1.8rem);letter-spacing:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk{font-weight:700;color:var(--mut);min-width:2.2em}.nm{flex:1;min-width:0;display:flex;flex-direction:column}.nm b{flex:none}.nm small{color:var(--mut)}
+.mb{padding:2px 8px}.pm{display:flex;gap:6px;margin:0 0 4px 8px}.pm button{padding:4px 10px}
+#vt{position:absolute;top:8px;right:8px;display:flex;gap:6px}#vt button{padding:6px 10px;background:#000a;color:var(--ink)}#vt button.on{background:var(--acc);color:#1a1612}
+@media(max-width:860px){
+#lobby{grid-template-columns:1fr}#lobby>.card:first-child{grid-row:auto}#lobby #chat{height:300px}
+#game.wrap{padding:0}#game{grid-template-columns:1fr 1fr;gap:0}#game .card{border-radius:0}
+#top{order:1;grid-column:1/-1;padding:8px 12px}#cw{order:2;grid-column:1/-1}#cw canvas,#ov{border-radius:0}
+#gp{order:3;grid-column:1;height:300px;overflow:auto;padding:0}
+#game #chat{display:contents}#game #log{order:3;grid-column:2;height:300px;background:#0006}
+#game #msg{order:4;grid-column:1/-1;position:sticky;bottom:0;border-radius:0;padding:14px}}
 </style>
 <body>
 <div id="home" class="card">
-  <h1>Doodle Guess</h1><p style="color:var(--mut);margin:0">Draw it. Guess it. No sign-in.</p>
+  <h1>Doodle Guess</h1><p id="sub" style="color:var(--mut);margin:0">Draw it. Guess it. No sign-in.</p>
   <div id="avs" role="radiogroup" aria-label="Choose an avatar"></div>
-  <input id="name" maxlength="20" placeholder="Username" autocomplete="off">
+  <input id="name" maxlength="20" placeholder="Username (blank = random one)" autocomplete="off">
   <button id="go" style="width:100%;margin-top:10px;padding:12px">Create a lobby</button>
 </div>
 
@@ -52,9 +65,9 @@ button.alt{background:#5b6488;color:#fff}button:disabled{opacity:.5;cursor:defau
 </div>
 
 <div id="game" class="wrap hide">
-  <div id="top" class="card"><span id="timer"></span><span id="word"></span><span id="rnd"></span></div>
+  <div id="top" class="card"><div id="tl"><svg id="clock" viewBox="0 0 64 64" width="72" height="72" role="img" aria-label="Timer"><circle cx="32" cy="32" r="30" fill="#0008" stroke="#d9c29a" stroke-width="3"/><circle id="wedge" cx="32" cy="32" r="14" fill="none" stroke="#d9c29a" stroke-opacity=".3" stroke-width="28" stroke-dasharray="0 100" transform="rotate(-90 32 32)"/><g id="ticks"></g><line id="hand" x1="32" y1="32" x2="32" y2="10" stroke="#d9c29a" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="32" r="3" fill="#d9c29a"/><text id="timer" x="32" y="53" text-anchor="middle" font-size="11" font-weight="800" fill="#efe3cc"></text></svg><small id="rnd"></small></div><div id="tc"><small id="wl"></small><div id="word"></div></div><button id="snd" class="alt" aria-label="Toggle sound">🔊</button></div>
   <div class="card" id="gp"></div>
-  <div><div id="cvw"><canvas id="cv" width="800" height="600"></canvas><div id="ov" class="hide"></div></div>
+  <div id="cw"><div id="cvw"><canvas id="cv" width="800" height="600"></canvas><div id="vt" class="hide"><button id="lk">👍 <span>0</span></button><button id="dl">👎 <span>0</span></button></div><div id="ov" class="hide"></div></div>
     <div id="tools" class="card"></div></div>
   <div class="card" id="chat"><div id="log"></div><input id="msg" maxlength="100" placeholder="Type your guess here" autocomplete="off"></div>
 </div>
@@ -65,6 +78,13 @@ const COLORS = ['#000000','#7f7f7f','#ffffff','#e53935','#ff9800','#ffeb3b','#4c
 const CFG = [['players','Players',[2,3,4,5,6,8,10,12]],['drawtime','Drawtime',[30,45,60,80,100,120,150,180]],['rounds','Rounds',[1,2,3,4,5,6,8,10]],
   ['mode','Game Mode',['Normal']],['words','Word Count',[1,2,3,4,5]],['hints','Hints',[0,1,2,3,4,5]]];
 let S, ws, av = 0, tool = 'pen', col = '#000000', size = 6, down = false, last;
+let leaving = false, menuId = null, ac, mute = false, lastTick = 0;
+const beep = (f, d = .12, t = 0, type = 'sine', v = .15) => { if (!ac || mute) return; const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, s); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + d); o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + d); };
+const SFX = { join: () => { beep(523, .1); beep(784, .16, .1); }, leave: () => { beep(440, .1); beep(294, .2, .1); },
+  round: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .16, i * .1, 'triangle')), turn: () => { beep(392, .12, 0, 'triangle'); beep(330, .22, .12, 'triangle'); }, tick: () => beep(1000, .05, 0, 'square', .08) };
+$('#snd').onclick = () => { mute = !mute; $('#snd').textContent = mute ? '🔇' : '🔊'; };
+$('#lk').onclick = () => send({ t: 'vote', v: 1 }); $('#dl').onclick = () => send({ t: 'vote', v: -1 });
+const randName = () => { const a = ['Sneaky','Happy','Wobbly','Sleepy','Cosmic','Fuzzy','Grumpy','Jolly','Zesty','Brave'], b = ['Panda','Otter','Noodle','Pickle','Falcon','Waffle','Koala','Mango','Gecko','Muffin'], r = x => x[Math.random() * x.length | 0]; return r(a) + r(b) + (Math.random() * 90 + 10 | 0); };
 const roomId = (location.pathname.match(/^\/r\/(\w+)/) || [])[1];
 const cv = $('#cv'), g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
 const clr = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }; clr();
@@ -75,24 +95,27 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 for (let i = 0; i < 20; i++) { const im = new Image(); im.src = `/avatars/a${i}.png`; im.alt = 'Avatar ' + (i + 1); im.onclick = () => { av = i; mark(); }; $('#avs').append(im); }
 const mark = () => [...$('#avs').children].forEach((e, i) => e.classList.toggle('on', i === av));
 av = Math.floor(Math.random() * 20); mark();
-if (roomId) $('#go').textContent = 'Join lobby';
+if (roomId) { $('#go').textContent = 'Join lobby'; $('#sub').textContent = "You've been invited to a lobby. Pick an avatar and jump in."; }
 $('#go').onclick = () => {
-  const name = $('#name').value.trim(); if (!name) return $('#name').focus();
+  const name = $('#name').value.trim() || randName();
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws.onopen = () => send(roomId ? { t: 'join', room: roomId, name, av } : { t: 'create', name, av });
   ws.onmessage = e => on(JSON.parse(e.data));
-  ws.onclose = () => { if (S) { alert('Disconnected from the lobby.'); location.href = '/'; } else alert('Could not connect to the game server. Open the page from the running server (e.g. http://localhost:3000), not as a file.'); };
+  ws.onclose = () => { if (leaving) return; if (S) { alert('Disconnected from the lobby.'); location.href = '/'; } else alert('Could not connect to the game server. Open the page from the running server (e.g. http://localhost:3000), not as a file.'); };
 };
 $('#name').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
 
 // ---------- messages ----------
 function on(m) {
-  if (m.t === 'state') { S = m; S.at = Date.now() + m.left; if (!roomId && location.pathname === '/') history.replaceState(0, '', '/r/' + m.room); view(); }
+  if (m.t === 'state') { S = m; S.at = Date.now() + m.left; S.tot = { choosing: 10000, drawing: m.s.drawtime * 1000, reveal: 5000 }[m.phase] || 0; if (!roomId && location.pathname === '/') history.replaceState(0, '', '/r/' + m.room); view(); }
   else if (m.t === 'ops') { clr(); m.ops.forEach(apply); }
   else if (m.t === 'op') apply(m.o);
   else if (m.t === 'clear') clr();
   else if (m.t === 'chat') addChat(m);
   else if (m.t === 'err') alert(m.m);
+  else if (m.t === 'ev') { if (SFX[m.e]) SFX[m.e](); }
+  else if (m.t === 'kicked') { leaving = true; alert(m.m); location.href = '/'; }
 }
 function addChat(m) {
   const p = document.createElement('p');
@@ -115,23 +138,33 @@ function pushSet() {
 $('#copy').onclick = () => navigator.clipboard.writeText(location.origin + '/r/' + S.room).then(() => { $('#copy').textContent = 'Copied!'; setTimeout(() => ($('#copy').textContent = 'Copy link'), 1500); });
 $('#start').onclick = () => send({ t: 'start' });
 function plist(el) {
-  el.innerHTML = S.players.map(p => `<div class="pl ${p.g ? 'g' : ''} ${p.id === S.you ? 'me' : ''}"><img src="/avatars/a${p.av}.png" alt=""><b>${esc(p.name)}${p.id === S.owner ? ' ★' : ''}${p.id === S.drawer ? ' ✎' : ''}</b>${S.phase === 'lobby' ? '' : '<span>' + p.score + '</span>'}</div>`).join('');
+  const lob = S.phase === 'lobby';
+  el.innerHTML = S.players.map(p => `<div class="pl ${p.g ? 'g' : ''} ${p.id === S.drawer ? 'd' : ''} ${p.id === S.you ? 'me' : ''}">${lob ? '' : `<span class="rk">#${1 + S.players.filter(q => q.score > p.score).length}</span>`}<div class="nm"><b>${esc(p.name)}${p.id === S.owner ? ' ★' : ''}${p.id === S.drawer ? ' ✎' : ''}</b>${lob ? '' : `<small>${p.score} points</small>`}</div>${p.id !== S.you && p.id !== S.owner ? `<button class="mb alt" data-k="${p.id}" aria-label="Player options">⋮</button>` : ''}<img src="/avatars/a${p.av}.png" alt=""></div>${menuId === p.id ? `<div class="pm"><button data-v="${p.id}">Vote kick</button>${S.owner === S.you ? `<button data-b="${p.id}" class="alt">Ban</button>` : ''}</div>` : ''}`).join('');
 }
+[$('#gp'), $('#lp')].forEach(el => el.onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.k) menuId = menuId === +d.k ? null : +d.k;
+  else if (d.v) { send({ t: 'kick', id: +d.v }); menuId = null; }
+  else if (d.b) { if (confirm('Ban this player from the lobby?')) send({ t: 'ban', id: +d.b }); menuId = null; }
+  plist(el);
+});
 
 // ---------- view ----------
 function view() {
   const lobby = S.phase === 'lobby', isOwner = S.owner === S.you;
-  $('#home').classList.add('hide'); $('#lobby').classList.toggle('hide', !lobby); $('#game').classList.toggle('hide', lobby);
+  $('#home').classList.add('hide');
+  const host = lobby ? $('#lobby') : $('#game'); if ($('#chat').parentNode !== host) { host.append($('#chat')); $('#log').scrollTop = 1e9; } $('#lobby').classList.toggle('hide', !lobby); $('#game').classList.toggle('hide', lobby);
   if (lobby) {
     CFG.forEach(([k]) => { const e = $('#c_' + k); if (k !== 'mode' && document.activeElement !== e) e.value = S.s[k]; e.disabled = !isOwner; });
     if (document.activeElement !== $('#cw')) $('#cw').value = S.s.custom; $('#co').checked = S.s.customOnly;
     $('#cw').disabled = $('#co').disabled = !isOwner; $('#start').disabled = !isOwner;
     $('#hint').textContent = isOwner ? 'Share the link, then start when everyone has joined.' : 'Waiting for the lobby owner to start.';
-    return plist($('#lp'));
+    $('#msg').placeholder = 'Chat with the lobby'; return plist($('#lp'));
   }
-  plist($('#gp')); $('#rnd').textContent = `Round ${Math.min(S.round, S.s.rounds)}/${S.s.rounds}`;
+  plist($('#gp')); $('#rnd').textContent = `Round ${Math.min(S.round, S.s.rounds)} of ${S.s.rounds}`;
   const drawer = S.players.find(p => p.id === S.drawer), me = S.drawer === S.you;
   $('#word').innerHTML = S.word ? S.word.map(c => (c === ' ' ? '&nbsp;&nbsp;' : c)).join(' ') : '';
+  $('#wl').textContent = S.phase === 'drawing' || S.phase === 'choosing' ? (me ? 'DRAW THIS' : 'GUESS THIS') : '';
   const ov = $('#ov'); ov.classList.add('hide');
   const show = h => { ov.innerHTML = h; ov.classList.remove('hide'); };
   if (S.phase === 'choosing') {
@@ -143,10 +176,16 @@ function view() {
     show(`<h1>Game over</h1>${top.map((p, i) => `<div class="pl"><b>${i + 1}. ${esc(p.name)}</b><span>${p.score}</span></div>`).join('')}` + (S.owner === S.you ? '<button id="bk">Back to lobby</button>' : '<p>Waiting for the owner…</p>'));
     if ($('#bk')) $('#bk').onclick = () => send({ t: 'lobby' });
   }
+  $('#vt').classList.toggle('hide', S.phase !== 'drawing'); $('#lk span').textContent = S.likes; $('#dl span').textContent = S.dislikes;
+  $('#lk').disabled = $('#dl').disabled = me || !!S.vote; $('#lk').classList.toggle('on', S.vote === 1); $('#dl').classList.toggle('on', S.vote === -1);
   const can = S.phase === 'drawing' && me; $('#tools').classList.toggle('hide', !can);
   $('#msg').placeholder = S.phase === 'drawing' && !me && !(S.players.find(p => p.id === S.you) || {}).g ? 'Type your guess here' : 'Chat';
 }
-setInterval(() => { if (S) $('#timer').textContent = S.at > Date.now() && S.phase !== 'lobby' ? Math.ceil((S.at - Date.now()) / 1000) : ''; }, 250);
+$('#ticks').innerHTML = [...Array(12)].map((_, i) => `<line x1="32" y1="6" x2="32" y2="${i % 3 ? 9 : 11}" stroke="#efe3cc" stroke-width="2" transform="rotate(${i * 30} 32 32)"/>`).join('');
+setInterval(() => { if (!S) return; const left = Math.max(0, S.at - Date.now()), f = S.tot ? Math.min(1, left / S.tot) : 0;
+  $('#timer').textContent = S.phase === 'lobby' || !S.tot ? '' : Math.ceil(left / 1000);
+  const sec = Math.ceil(left / 1000); if (S.phase === 'drawing' && sec <= 10 && sec > 0 && sec !== lastTick) { lastTick = sec; SFX.tick(); }
+  $('#wedge').setAttribute('stroke-dasharray', `${f * 87.96} 100`); $('#wedge').setAttribute('transform', `rotate(${360 * (1 - f) - 90} 32 32)`); $('#hand').setAttribute('transform', `rotate(${360 * (1 - f)} 32 32)`); }, 100);
 $('#msg').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { send({ t: 'chat', x: e.target.value }); e.target.value = ''; } };
 
 // ---------- drawing ----------
@@ -154,7 +193,14 @@ const tools = $('#tools');
 [['pen', 'Pen'], ['eraser', 'Eraser'], ['fill', 'Fill']].forEach(([k, l]) => { const b = document.createElement('button'); b.className = 'alt'; b.textContent = l; b.dataset.t = k; b.onclick = () => { tool = k; paintTools(); }; tools.append(b); });
 const sz = document.createElement('input'); sz.type = 'range'; sz.min = 2; sz.max = 40; sz.value = size; sz.style.width = '90px'; sz.setAttribute('aria-label', 'Brush size'); sz.oninput = () => (size = +sz.value); tools.append(sz);
 const cl = document.createElement('button'); cl.className = 'alt'; cl.textContent = 'Clear'; cl.onclick = () => { clr(); send({ t: 'clear' }); }; tools.append(cl);
-COLORS.forEach(c => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', 'Color ' + c); b.onclick = () => { col = c; if (tool === 'eraser') tool = 'pen'; paintTools(); }; tools.append(b); });
+const hh = document.createElement('input'), ss = document.createElement('input'), sw = document.createElement('span');
+hh.type = ss.type = 'range'; hh.min = ss.min = 0; hh.max = 360; ss.max = 100; hh.value = ss.value = 0;
+hh.setAttribute('aria-label', 'Colour (hue)'); ss.setAttribute('aria-label', 'Shade, dark to light');
+hh.style.background = 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+sw.style.cssText = 'width:26px;height:26px;border-radius:6px;border:2px solid #efe3cc;background:#000';
+const hex = (h, l) => { l /= 100; const a = l < .5 ? l : 1 - l, f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join(''); };
+const setCol = () => { col = hex(+hh.value, +ss.value); sw.style.background = col; ss.style.background = `linear-gradient(90deg,#000,${hex(+hh.value, 50)},#fff)`; if (tool === 'eraser') { tool = 'pen'; paintTools(); } };
+hh.oninput = ss.oninput = setCol; setCol(); tools.append(hh, ss, sw);
 const paintTools = () => [...tools.querySelectorAll('[data-t]')].forEach(b => b.classList.toggle('on', b.dataset.t === tool)); paintTools();
 
 function apply(o) {
