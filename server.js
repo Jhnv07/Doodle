@@ -39,7 +39,7 @@ function next(r) {
   if (r.round > r.set.rounds || r.players.size < 2) { r.phase = 'end'; r.word = null; r.drawer = null; r.endsAt = 0; return push(r); }
   const id = r.order[r.idx++]; if (!r.players.has(id)) return next(r);
   if (r.idx === 1) all(r, { t: 'ev', e: 'round' });
-  r.players.forEach(p => { p.guessed = false; p.vote = 0; }); r.likes = r.dislikes = 0; r.gcount = 0; r.gain = 0; r.ops = [];
+  r.players.forEach(p => { p.guessed = false; p.vote = 0; p.pend = 0; }); r.likes = r.dislikes = 0; r.gcount = 0; r.gain = 0; r.ops = [];
   r.drawer = id; r.phase = 'choosing'; r.word = null;
   const c = customList(r), pool = r.set.customOnly && c.length >= 10 ? c : [...new Set(WORDS.concat(c))];
   r.choices = []; while (r.choices.length < Math.min(r.set.words, pool.length)) { const w = rnd(pool); if (!r.choices.includes(w)) r.choices.push(w); }
@@ -60,7 +60,9 @@ function endTurn(r) {
   if (r.phase !== 'drawing') return;
   r.hintT.forEach(clearTimeout); r.phase = 'reveal';
   const d = r.players.get(r.drawer);
-  if (d && r.gcount) d.score += Math.round(r.gain / Math.max(1, r.players.size - 1)); // drawer earns the guessers' average
+  r.players.forEach(p => { if (p.pend) { p.score += p.pend; sys(r, `${p.name} +${p.pend}`, true); } p.pend = 0; });
+  // artist: D = 73 * n * (0.4 + 0.6 tau); n = guessers, tau = min(time left at last guess, 30s) / 30s. Nobody guessed => 0
+  if (d && r.gcount) { const dp = Math.round(73 * r.gcount * (0.4 + 0.6 * Math.min(r.lastLeft, 30) / 30)); d.score += dp; sys(r, `${d.name} (artist) +${dp}`, true); }
   sys(r, `The word was "${r.word}"`); all(r, { t: 'ev', e: 'turn' });
   at(r, 5000, () => next(r)); push(r);
 }
@@ -69,9 +71,10 @@ function chat(r, p, raw) {
   const g = x.toLowerCase();
   if (r.phase === 'drawing' && r.drawer !== p.id && !p.guessed) {
     if (g === r.word) {
-      const frac = (r.endsAt - Date.now()) / (r.set.drawtime * 1000);
-      const pts = Math.max(50, Math.round(500 * frac) - r.gcount * 25); // earlier guess = more points
-      p.score += pts; r.gain += pts; r.gcount++; p.guessed = true;
+      // guesser: G = 500 * (0.2 + 0.8 f) * (1 - 0.5 k/(N-1)); f = fraction of time left, k = guess order (0 = first), N = other players
+      const left = r.endsAt - Date.now(), f = left / (r.set.drawtime * 1000), N = Math.max(1, r.players.size - 1);
+      p.pend = Math.max(10, Math.round(500 * (0.2 + 0.8 * f) * (1 - 0.5 * r.gcount / Math.max(1, N - 1))));
+      r.gcount++; r.lastLeft = left / 1000; p.guessed = true; // points are banked when the turn ends
       sys(r, `${p.name} guessed the word!`, true);
       if ([...r.players.values()].every(q => q.guessed || q.id === r.drawer)) endTurn(r); else push(r);
       return;
